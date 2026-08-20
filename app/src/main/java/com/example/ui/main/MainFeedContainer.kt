@@ -1,0 +1,303 @@
+package com.example.ui.main
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import com.example.data.model.UserProfile
+import com.example.data.repository.ChatRepository
+import com.example.data.repository.PostRepository
+import com.example.data.repository.StorageRepository
+import com.example.data.repository.StoryRepository
+import com.example.data.repository.UserRepository
+import com.example.data.service.MediaUploadService
+import com.example.ui.account.AccountScreen
+import com.example.ui.account.FacebookProfileView
+import com.example.ui.chats.ChatDetailScreen
+import com.example.ui.chats.ChatsScreen
+import com.example.ui.components.FrndomBottomNavigation
+import com.example.ui.components.FrndomTopHeader
+import com.example.ui.create.CreatePostScreen
+import com.example.ui.friends.FriendsScreen
+import com.example.ui.home.HomeScreen
+import com.example.ui.menu.MenuScreen
+import com.example.ui.navigation.AppDestination
+import com.example.ui.notifications.NotificationsScreen
+import com.example.ui.reels.ReelsScreen
+import com.example.ui.search.SearchScreen
+import com.example.ui.storage.StorageManagementScreen
+import androidx.compose.runtime.collectAsState
+import kotlinx.coroutines.launch
+
+@Composable
+fun MainFeedContainer(
+    userProfile: UserProfile?,
+    onLogoutClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val postRepository = remember { PostRepository(context) }
+    val storageRepository = remember { StorageRepository(context) }
+    val storyRepository = remember { StoryRepository(context) }
+    val userRepository = remember { UserRepository(context) }
+    val chatRepository = remember { ChatRepository(context) }
+    val mediaUploadService = remember { MediaUploadService(context, storageRepository) }
+
+    var currentDestination by remember { mutableStateOf(AppDestination.HOME) }
+    var visitedUserProfile by remember { mutableStateOf<UserProfile?>(null) }
+    var activeChatPeer by remember { mutableStateOf<UserProfile?>(null) }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+
+    val currentUid = userProfile?.uid ?: ""
+    val liveUserProfile by userRepository.getUserProfileFlow(currentUid).collectAsState(initial = userProfile)
+    val effectiveUserProfile = liveUserProfile ?: userProfile
+
+    val currentUserName = effectiveUserProfile?.fullName.orEmpty().ifBlank { "${effectiveUserProfile?.firstName} ${effectiveUserProfile?.lastName}".trim() }.ifBlank { "User" }
+    val currentUserAvatar = effectiveUserProfile?.profilePictureUrl ?: ""
+
+    // Mobile system/device back button handler
+    BackHandler(enabled = activeChatPeer != null || visitedUserProfile != null || currentDestination != AppDestination.HOME) {
+        if (activeChatPeer != null) {
+            activeChatPeer = null
+        } else if (visitedUserProfile != null) {
+            visitedUserProfile = null
+        } else if (currentDestination == AppDestination.SERVER_SETTINGS) {
+            currentDestination = AppDestination.MENU
+        } else {
+            currentDestination = AppDestination.HOME
+        }
+    }
+
+    val isFullScreenDestination = activeChatPeer != null ||
+            visitedUserProfile != null ||
+            currentDestination == AppDestination.CREATE_POST ||
+            currentDestination == AppDestination.SERVER_SETTINGS
+
+    Scaffold(
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("main_feed_container"),
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            if (!isFullScreenDestination) {
+                FrndomTopHeader(
+                    onSearchClick = { currentDestination = AppDestination.SEARCH },
+                    onFriendsClick = { currentDestination = AppDestination.FRIENDS },
+                    onNotificationsClick = { currentDestination = AppDestination.NOTIFICATIONS },
+                    onMenuClick = { currentDestination = AppDestination.MENU }
+                )
+            }
+        },
+        bottomBar = {
+            if (!isFullScreenDestination) {
+                FrndomBottomNavigation(
+                    currentDestination = currentDestination,
+                    onNavigate = { destination ->
+                        visitedUserProfile = null
+                        activeChatPeer = null
+                        currentDestination = destination
+                    }
+                )
+            }
+        }
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
+            if (activeChatPeer != null) {
+                // 1-on-1 Messenger Chat Screen
+                ChatDetailScreen(
+                    currentUserId = currentUid,
+                    currentUserName = currentUserName,
+                    currentUserAvatar = currentUserAvatar,
+                    peerProfile = activeChatPeer!!,
+                    chatRepository = chatRepository,
+                    mediaUploadService = mediaUploadService,
+                    onBackClick = { activeChatPeer = null }
+                )
+            } else if (visitedUserProfile != null) {
+                // Visiting another user's Facebook profile
+                FacebookProfileView(
+                    targetUser = visitedUserProfile!!,
+                    currentUserId = currentUid,
+                    postRepository = postRepository,
+                    userRepository = userRepository,
+                    mediaUploadService = mediaUploadService,
+                    onAddStoryClick = { currentDestination = AppDestination.HOME },
+                    onMessageClick = { peer ->
+                        activeChatPeer = peer
+                    },
+                    onUserClick = { clickedPeer ->
+                        visitedUserProfile = clickedPeer
+                    }
+                )
+            } else {
+                when (currentDestination) {
+                    AppDestination.HOME -> {
+                        HomeScreen(
+                            userProfile = effectiveUserProfile,
+                            postRepository = postRepository,
+                            storageRepository = storageRepository,
+                            storyRepository = storyRepository,
+                            mediaUploadService = mediaUploadService,
+                            onCreatePostClick = { currentDestination = AppDestination.CREATE_POST },
+                            onProfileClick = { currentDestination = AppDestination.ACCOUNT },
+                            onUserClick = { author ->
+                                if (author.uid == currentUid) {
+                                    currentDestination = AppDestination.ACCOUNT
+                                } else {
+                                    visitedUserProfile = author
+                                }
+                            },
+                            onShareClick = { post ->
+                                val sendIntent: android.content.Intent = android.content.Intent().apply {
+                                    action = android.content.Intent.ACTION_SEND
+                                    putExtra(android.content.Intent.EXTRA_TEXT, "Check out this post on Frndom: https://frndom.app/post/${post.id}")
+                                    type = "text/plain"
+                                }
+                                val shareIntent = android.content.Intent.createChooser(sendIntent, null)
+                                context.startActivity(shareIntent)
+                            }
+                        )
+                    }
+
+                    AppDestination.REELS -> {
+                        ReelsScreen(
+                            userProfile = effectiveUserProfile,
+                            postRepository = postRepository,
+                            onCreateReelClick = { currentDestination = AppDestination.CREATE_POST },
+                            onCommentClick = { reel ->
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Comment added to ${reel.authorName}'s reel")
+                                }
+                            },
+                            onShareClick = { reel ->
+                                val sendIntent: android.content.Intent = android.content.Intent().apply {
+                                    action = android.content.Intent.ACTION_SEND
+                                    putExtra(android.content.Intent.EXTRA_TEXT, "Check out this reel on Frndom: https://frndom.app/post/${reel.id}")
+                                    type = "text/plain"
+                                }
+                                val shareIntent = android.content.Intent.createChooser(sendIntent, null)
+                                context.startActivity(shareIntent)
+                            }
+                        )
+                    }
+
+                    AppDestination.CREATE_POST -> {
+                        CreatePostScreen(
+                            userProfile = effectiveUserProfile,
+                            mediaUploadService = mediaUploadService,
+                            onPostCreated = { newPost ->
+                                postRepository.createPost(
+                                    newPost.copy(
+                                        authorAvatarUrl = effectiveUserProfile?.profilePictureUrl ?: ""
+                                    )
+                                )
+                                currentDestination = if (newPost.mediaType == "reel") AppDestination.REELS else AppDestination.HOME
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        if (newPost.mediaType == "reel") "Reel published successfully!" else "Post published successfully!"
+                                    )
+                                }
+                            },
+                            onBackClick = { currentDestination = AppDestination.HOME }
+                        )
+                    }
+
+                    AppDestination.CHATS -> {
+                        ChatsScreen(
+                            currentUserId = currentUid,
+                            chatRepository = chatRepository,
+                            onOpenChat = { peer ->
+                                activeChatPeer = peer
+                            }
+                        )
+                    }
+
+                    AppDestination.ACCOUNT -> {
+                        AccountScreen(
+                            userProfile = effectiveUserProfile,
+                            onLogoutClick = onLogoutClick,
+                            postRepository = postRepository,
+                            userRepository = userRepository,
+                            mediaUploadService = mediaUploadService,
+                            onAddStoryClick = { currentDestination = AppDestination.HOME },
+                            onMessageClick = { peer -> activeChatPeer = peer },
+                            onUserClick = { clickedPeer ->
+                                if (clickedPeer.uid == currentUid) {
+                                    currentDestination = AppDestination.ACCOUNT
+                                } else {
+                                    visitedUserProfile = clickedPeer
+                                }
+                            }
+                        )
+                    }
+
+                    AppDestination.SEARCH -> {
+                        SearchScreen(
+                            userRepository = userRepository,
+                            onUserClick = { searchedUser ->
+                                if (searchedUser.uid == currentUid) {
+                                    currentDestination = AppDestination.ACCOUNT
+                                } else {
+                                    visitedUserProfile = searchedUser
+                                }
+                            }
+                        )
+                    }
+
+                    AppDestination.FRIENDS -> {
+                        FriendsScreen(
+                            currentUserId = currentUid,
+                            userRepository = userRepository,
+                            onUserClick = { friendUser ->
+                                if (friendUser.uid == currentUid) {
+                                    currentDestination = AppDestination.ACCOUNT
+                                } else {
+                                    visitedUserProfile = friendUser
+                                }
+                            }
+                        )
+                    }
+
+                    AppDestination.NOTIFICATIONS -> {
+                        NotificationsScreen()
+                    }
+
+                    AppDestination.MENU -> {
+                        MenuScreen(
+                            userProfile = effectiveUserProfile,
+                            onProfileClick = { currentDestination = AppDestination.ACCOUNT },
+                            onServerSettingsClick = { currentDestination = AppDestination.SERVER_SETTINGS },
+                            onLogoutClick = onLogoutClick
+                        )
+                    }
+
+                    AppDestination.SERVER_SETTINGS -> {
+                        StorageManagementScreen(
+                            storageRepository = storageRepository,
+                            userId = effectiveUserProfile?.uid ?: "global",
+                            onBackClick = { currentDestination = AppDestination.MENU }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}

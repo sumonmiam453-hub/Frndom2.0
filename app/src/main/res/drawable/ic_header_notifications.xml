@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+  <!-- Ringing Bell Body with Top Loop and Flared Rim -->
+  <path
+      android:fillColor="@android:color/black"
+      android:pathData="M432,384 L396,384 C394.8,244.5 359.1,173.8 288,154.2 L288,112 C288,94.3 273.7,80 256,80 C238.3,80 224,94.3 224,112 L224,154.2 C152.9,173.8 117.2,244.5 116,384 L80,384 C66.7,384 56,394.7 56,408 C56,421.3 66.7,432 80,432 L432,432 C445.3,432 456,421.3 456,408 C456,394.7 445.3,384 432,384 Z M164,384 C165.2,260.6 195.3,192 256,192 C316.7,192 346.8,260.6 348,384 L164,384 Z"/>
+  <!-- Bell Clapper -->
+  <path
+      android:fillColor="@android:color/black"
+      android:pathData="M256,512 C282.5,512 304,490.5 304,464 L208,464 C208,490.5 229.5,512 256,512 Z"/>
+  <!-- Left Sound Wave Arc -->
+  <path
+      android:fillColor="@android:color/black"
+      android:pathData="M81.5,137.5 C72.1,146.9 72.1,162.1 81.5,171.5 C99.2,189.2 109,212.7 109,237.7 C109,251 119.7,261.7 133,261.7 C146.3,261.7 157,251 157,237.7 C157,199.9 142.2,164.3 115.5,137.5 C106.1,128.1 90.9,128.1 81.5,137.5 Z"/>
+  <!-- Right Sound Wave Arc -->
+  <path
+      android:fillColor="@android:color/black"
+      android:pathData="M430.5,137.5 C421.1,128.1 405.9,128.1 396.5,137.5 C369.8,164.3 355,199.9 355,237.7 C355,251 365.7,261.7 379,261.7 C392.3,261.7 403,251 403,237.7 C403,212.7 412.8,189.2 430.5,171.5 C439.9,162.1 439.9,146.9 430.5,137.5 Z"/>
+</vector>
