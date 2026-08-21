@@ -150,6 +150,7 @@ fun FacebookProfileView(
             PagesView(
                 userProfile = user,
                 groupPageRepository = groupPageRepository,
+                postRepository = postRepository,
                 onBack = { currentSubScreen = null },
                 modifier = modifier
             )
@@ -159,6 +160,7 @@ fun FacebookProfileView(
             GroupsView(
                 userProfile = user,
                 groupPageRepository = groupPageRepository,
+                postRepository = postRepository,
                 onBack = { currentSubScreen = null },
                 modifier = modifier
             )

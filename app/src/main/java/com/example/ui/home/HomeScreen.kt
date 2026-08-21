@@ -398,33 +398,64 @@ fun PostCardItem(
                     Spacer(modifier = Modifier.width(10.dp))
 
                     Column {
-                        Text(
-                            text = post.authorName,
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color(0xFF050505)
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (post.groupName.isNotBlank()) {
                             Text(
-                                text = "Just now",
-                                fontSize = 12.sp,
-                                color = Color(0xFF65676B)
+                                text = post.groupName,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF050505)
                             )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = post.authorName,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF1877F2)
+                                )
+                                Text(
+                                    text = " • Just now • ",
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF65676B)
+                                )
+                                Icon(
+                                    imageVector = when (post.audience) {
+                                        "Private" -> Icons.Default.Lock
+                                        else -> Icons.Default.Public
+                                    },
+                                    contentDescription = post.audience,
+                                    tint = Color(0xFF65676B),
+                                    modifier = Modifier.size(12.dp)
+                                )
+                            }
+                        } else {
                             Text(
-                                text = " • ",
-                                fontSize = 12.sp,
-                                color = Color(0xFF65676B)
+                                text = post.authorName,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF050505)
                             )
-                            Icon(
-                                imageVector = when (post.audience) {
-                                    "Friends" -> Icons.Default.Group
-                                    "Only Me" -> Icons.Default.Lock
-                                    else -> Icons.Default.Public
-                                },
-                                contentDescription = post.audience,
-                                tint = Color(0xFF65676B),
-                                modifier = Modifier.size(13.dp)
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Just now",
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF65676B)
+                                )
+                                Text(
+                                    text = " • ",
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF65676B)
+                                )
+                                Icon(
+                                    imageVector = when (post.audience) {
+                                        "Friends" -> Icons.Default.Group
+                                        "Only Me" -> Icons.Default.Lock
+                                        else -> Icons.Default.Public
+                                    },
+                                    contentDescription = post.audience,
+                                    tint = Color(0xFF65676B),
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
                         }
                     }
                 }

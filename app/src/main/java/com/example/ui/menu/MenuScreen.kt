@@ -1,5 +1,6 @@
 package com.example.ui.menu
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -60,6 +61,7 @@ import coil.compose.AsyncImage
 import com.example.data.model.PostItem
 import com.example.data.model.UserProfile
 import com.example.data.repository.GroupPageRepository
+import com.example.data.repository.PostRepository
 import com.example.data.repository.UserRepository
 import com.example.data.repository.WatchHistoryRepository
 
@@ -87,11 +89,16 @@ fun MenuScreen(
 ) {
     val context = LocalContext.current
     val groupPageRepository = remember { GroupPageRepository(context) }
+    val postRepository = remember { PostRepository(context) }
     val watchHistoryRepository = remember { WatchHistoryRepository(context) }
     val userRepository = remember { UserRepository(context) }
 
     var currentSubScreen by remember { mutableStateOf(MenuSubScreen.MAIN) }
     var showAccountSwitcher by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = currentSubScreen != MenuSubScreen.MAIN) {
+        currentSubScreen = MenuSubScreen.MAIN
+    }
 
     when (currentSubScreen) {
         MenuSubScreen.DASHBOARD -> {
@@ -112,6 +119,7 @@ fun MenuScreen(
             GroupsView(
                 userProfile = userProfile,
                 groupPageRepository = groupPageRepository,
+                postRepository = postRepository,
                 onBack = { currentSubScreen = MenuSubScreen.MAIN },
                 modifier = modifier
             )
@@ -120,6 +128,7 @@ fun MenuScreen(
             PagesView(
                 userProfile = userProfile,
                 groupPageRepository = groupPageRepository,
+                postRepository = postRepository,
                 onBack = { currentSubScreen = MenuSubScreen.MAIN },
                 modifier = modifier
             )

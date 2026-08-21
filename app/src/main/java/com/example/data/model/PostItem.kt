@@ -32,6 +32,10 @@ data class PostItem(
     val mediaUrl: String = "",
     val mediaUrls: List<String> = emptyList(), // Multi-photo upload up to 10 photos
     val audience: String = "Public",
+    val groupId: String = "",
+    val groupName: String = "",
+    val pageId: String = "",
+    val pageName: String = "",
     val likesCount: Int = 0,
     val commentsCount: Int = 0,
     val sharesCount: Int = 0,
@@ -66,7 +70,7 @@ data class PostItem(
         }
         
         if (allReactions.isEmpty() && likesCount > 0) {
-           return listOf(ReactionType.LIKE)
+            return listOf(ReactionType.LIKE)
         }
         
         return allReactions.groupingBy { it }.eachCount()
@@ -89,6 +93,10 @@ data class PostItem(
             "mediaUrl" to mediaUrl,
             "mediaUrls" to mediaUrls,
             "audience" to audience,
+            "groupId" to groupId,
+            "groupName" to groupName,
+            "pageId" to pageId,
+            "pageName" to pageName,
             "likesCount" to likesCount,
             "commentsCount" to commentsCount,
             "sharesCount" to sharesCount,

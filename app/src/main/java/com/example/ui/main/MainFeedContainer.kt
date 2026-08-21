@@ -265,6 +265,9 @@ fun MainFeedContainer(
                             },
                             onReelClick = {
                                 currentDestination = AppDestination.REELS
+                            },
+                            onBackClick = {
+                                currentDestination = AppDestination.HOME
                             }
                         )
                     }

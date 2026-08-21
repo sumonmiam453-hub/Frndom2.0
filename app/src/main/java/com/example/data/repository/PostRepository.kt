@@ -155,6 +155,10 @@ class PostRepository(private val context: Context) {
                         mediaUrl = obj.optString("mediaUrl", ""),
                         mediaUrls = mediaUrlsList,
                         audience = obj.optString("audience", "Public"),
+                        groupId = obj.optString("groupId", ""),
+                        groupName = obj.optString("groupName", ""),
+                        pageId = obj.optString("pageId", ""),
+                        pageName = obj.optString("pageName", ""),
                         likesCount = obj.optInt("likesCount", 0),
                         commentsCount = obj.optInt("commentsCount", 0),
                         sharesCount = obj.optInt("sharesCount", 0),
@@ -189,6 +193,10 @@ class PostRepository(private val context: Context) {
                     p.mediaUrls.forEach { mArr.put(it) }
                     put("mediaUrls", mArr)
                     put("audience", p.audience)
+                    put("groupId", p.groupId)
+                    put("groupName", p.groupName)
+                    put("pageId", p.pageId)
+                    put("pageName", p.pageName)
                     put("likesCount", p.likesCount)
                     put("commentsCount", p.commentsCount)
                     put("sharesCount", p.sharesCount)
