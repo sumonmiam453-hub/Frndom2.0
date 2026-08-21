@@ -24,32 +24,55 @@ class AuthRepository(
         context?.getSharedPreferences("frndom_auth_prefs", Context.MODE_PRIVATE)
     }
 
-    private val auth: FirebaseAuth? by lazy {
+    private fun ensureFirebaseInitialized() {
         try {
-            FirebaseAuth.getInstance()
-        } catch (e: Throwable) {
-            Log.w("AuthRepository", "FirebaseAuth instance initialization warning: ${e.message}")
-            null
-        }
+            if (FirebaseApp.getApps(context ?: com.google.firebase.FirebaseApp.getInstance().applicationContext).isEmpty()) {
+                val options = com.google.firebase.FirebaseOptions.Builder()
+                    .setApiKey("AIzaSyDIyVBiQKM9sFaOie1Mabvx6uWIq_5G2g4")
+                    .setApplicationId("1:811952393925:android:4755f7334040c07c702aac")
+                    .setProjectId("frndom-871ec")
+                    .setDatabaseUrl("https://frndom-871ec-default-rtdb.firebaseio.com")
+                    .setStorageBucket("frndom-871ec.firebasestorage.app")
+                    .build()
+                if (context != null) {
+                    FirebaseApp.initializeApp(context, options)
+                }
+            }
+        } catch (_: Throwable) {}
     }
 
-    private val firestore: FirebaseFirestore? by lazy {
-        try {
-            FirebaseFirestore.getInstance()
-        } catch (e: Throwable) {
-            Log.w("AuthRepository", "FirebaseFirestore instance initialization warning: ${e.message}")
-            null
+    private val auth: FirebaseAuth?
+        get() {
+            return try {
+                ensureFirebaseInitialized()
+                FirebaseAuth.getInstance()
+            } catch (e: Throwable) {
+                Log.w("AuthRepository", "FirebaseAuth instance initialization warning: ${e.message}")
+                null
+            }
         }
-    }
 
-    private val realtimeDb: FirebaseDatabase? by lazy {
-        try {
-            FirebaseDatabase.getInstance()
-        } catch (e: Throwable) {
-            Log.w("AuthRepository", "FirebaseDatabase instance initialization warning: ${e.message}")
-            null
+    private val firestore: FirebaseFirestore?
+        get() {
+            return try {
+                ensureFirebaseInitialized()
+                FirebaseFirestore.getInstance()
+            } catch (e: Throwable) {
+                Log.w("AuthRepository", "FirebaseFirestore instance initialization warning: ${e.message}")
+                null
+            }
         }
-    }
+
+    private val realtimeDb: FirebaseDatabase?
+        get() {
+            return try {
+                ensureFirebaseInitialized()
+                FirebaseDatabase.getInstance()
+            } catch (e: Throwable) {
+                Log.w("AuthRepository", "FirebaseDatabase instance initialization warning: ${e.message}")
+                null
+            }
+        }
 
     val currentUser: FirebaseUser?
         get() = try {
