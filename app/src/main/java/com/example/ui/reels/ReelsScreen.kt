@@ -1,168 +1,77 @@
-
 package com.example.ui.reels
 
-
-
-import androidx.compose.foundation.layout.aspectRatio
-
-
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-
-
 import androidx.compose.foundation.clickable
-
-
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
-
-
 import androidx.compose.foundation.layout.Box
-
-
 import androidx.compose.foundation.layout.Column
-
-
 import androidx.compose.foundation.layout.Row
-
-
 import androidx.compose.foundation.layout.Spacer
-
-
 import androidx.compose.foundation.layout.fillMaxSize
-
-
 import androidx.compose.foundation.layout.fillMaxWidth
-
-
 import androidx.compose.foundation.layout.height
-
-
 import androidx.compose.foundation.layout.padding
-
-
 import androidx.compose.foundation.layout.size
-
-
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-
-
-import androidx.compose.foundation.lazy.LazyColumn
-
-
-import androidx.compose.foundation.lazy.items
-
-
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-
-
 import androidx.compose.foundation.shape.RoundedCornerShape
-
-
 import androidx.compose.material.icons.Icons
-
-
 import androidx.compose.material.icons.filled.Add
-
-
 import androidx.compose.material.icons.filled.CameraAlt
-
-
 import androidx.compose.material.icons.filled.ChatBubble
-
-
 import androidx.compose.material.icons.filled.Favorite
-
-
 import androidx.compose.material.icons.filled.FavoriteBorder
-
-
 import androidx.compose.material.icons.filled.MoreVert
-
-
 import androidx.compose.material.icons.filled.MusicNote
-
-
 import androidx.compose.material.icons.filled.PlayCircleOutline
-
-
 import androidx.compose.material.icons.filled.Share
-
-
 import androidx.compose.material3.Button
-
-
 import androidx.compose.material3.ButtonDefaults
-
-
 import androidx.compose.material3.Icon
-
-
 import androidx.compose.material3.IconButton
-
-
 import androidx.compose.material3.MaterialTheme
-
-
 import androidx.compose.material3.Surface
-
-
 import androidx.compose.material3.Text
-
-
 import androidx.compose.runtime.Composable
-
-
 import androidx.compose.runtime.collectAsState
-
-
 import androidx.compose.runtime.getValue
-
-
-import androidx.compose.runtime.setValue
-
-
 import androidx.compose.runtime.mutableStateOf
-
-
 import androidx.compose.runtime.remember
-
-
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-
-
 import androidx.compose.ui.Modifier
-
-
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-
-
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
-
-
 import androidx.compose.ui.graphics.Color
-
-
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-
-
 import androidx.compose.ui.text.font.FontWeight
-
-
 import androidx.compose.ui.text.style.TextAlign
-
-
 import androidx.compose.ui.unit.dp
-
-
 import androidx.compose.ui.unit.sp
-
-
+import coil.compose.AsyncImage
 import com.example.data.model.PostItem
-
-
+import com.example.data.model.ReactionType
 import com.example.data.model.UserProfile
-
-
 import com.example.data.repository.PostRepository
+import com.example.ui.components.CommentsBottomSheet
+import com.example.ui.components.FrndomVideoPlayer
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun ReelsScreen(
@@ -174,15 +83,15 @@ fun ReelsScreen(
     modifier: Modifier = Modifier
 ) {
     val posts by postRepository.postsFlow.collectAsState()
-    val reels = posts.filter { it.mediaType == "reel" || it.mediaType == "video" }
+    val reels = remember(posts) { posts.filter { it.mediaType == "reel" || it.mediaType == "video" } }
     val userId = userProfile?.uid ?: "user_id"
 
-    var showCommentsSheet by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<PostItem?>(null) }
+    var showCommentsSheet by remember { mutableStateOf<PostItem?>(null) }
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            )            .background(Color(0xFF0F172A))
+            .background(Color.Black)
             .testTag("reels_screen")
     ) {
         if (reels.isEmpty()) {
@@ -239,57 +148,74 @@ fun ReelsScreen(
                 }
             }
         } else {
-            val pagerState = androidx.compose.foundation.pager.rememberPagerState(pageCount = { reels.size })
-            androidx.compose.foundation.pager.VerticalPager(
+            val pagerState = rememberPagerState(pageCount = { reels.size })
+
+            VerticalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize()
+            ) { page ->
+                val reel = reels[page]
+                ReelVideoItem(
+                    reel = reel,
+                    currentUserId = userId,
+                    onDoubleTapLike = {
+                        postRepository.setReaction(reel.id, userId, ReactionType.LOVE)
+                    },
+                    onLikeClick = { postRepository.toggleLike(reel.id, userId) },
+                    onCommentClick = {
+                        showCommentsSheet = reel
+                    },
+                    onShareClick = {
+                        postRepository.incrementShare(reel.id)
+                        onShareClick(reel)
+                    }
+                )
+            }
+        }
+
+        // Top Bar (Reels header title + Camera/Create Reel Floating Action Icon)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .statusBarsPadding()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Reels",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White
+            )
+
+            Surface(
+                shape = CircleShape,
+                color = Color.Black.copy(alpha = 0.6f),
+                modifier = Modifier
+                    .size(44.dp)
+                    .clickable(onClick = onCreateReelClick)
+                    .testTag("reels_create_fab")
             ) {
-                        { page ->
-                    val reel = reels[page]
-                    ReelVideoItem(
-                        reel = reel,
-                        currentUserId = userId,
-                        onLikeClick = { postRepository.toggleLike(reel.id, userId) },
-                        onCommentClick = {
-                            showCommentsSheet = reel
-                        },
-                        onShareClick = {
-                            postRepository.incrementShare(reel.id)
-                            onShareClick(reel)
-                        }
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Default.CameraAlt,
+                        contentDescription = "Create Reel",
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
                     )
                 }
             }
         }
 
-        // Top Right Camera / Create Reel Floating Action Icon
-        Surface(
-            shape = CircleShape,
-            color = Color.Black.copy(alpha = 0.6f),
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(16.dp)
-                .size(44.dp)
-                .clickable(onClick = onCreateReelClick)
-                .testTag("reels_create_fab")
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Default.CameraAlt,
-                    contentDescription = "Create Reel",
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
-
+        // Comments Bottom Sheet
         showCommentsSheet?.let { reel ->
-            com.example.ui.components.CommentsBottomSheet(
+            CommentsBottomSheet(
                 postRepository = postRepository,
                 postId = reel.id,
                 userProfile = userProfile,
                 onDismiss = { showCommentsSheet = null },
-                onCommentAdded = { postRepository.addComment(reel.id) }
+                onCommentAdded = { }
             )
         }
     }
@@ -299,6 +225,7 @@ fun ReelsScreen(
 private fun ReelVideoItem(
     reel: PostItem,
     currentUserId: String,
+    onDoubleTapLike: () -> Unit,
     onLikeClick: () -> Unit,
     onCommentClick: () -> Unit,
     onShareClick: () -> Unit
@@ -306,23 +233,78 @@ private fun ReelVideoItem(
     val isLiked = reel.likedByMap[currentUserId] == true
     val authorInitial = reel.authorName.firstOrNull()?.uppercase() ?: "U"
 
+    val coroutineScope = rememberCoroutineScope()
+    val heartScale = remember { Animatable(0f) }
+    val heartAlpha = remember { Animatable(0f) }
+
+    val triggerHeartAnimation: () -> Unit = {
+        onDoubleTapLike()
+        coroutineScope.launch {
+            heartScale.snapTo(0.2f)
+            heartAlpha.snapTo(1f)
+            // Spring pop animation
+            launch {
+                heartScale.animateTo(
+                    targetValue = 1.35f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessLow
+                    )
+                )
+                heartScale.animateTo(
+                    targetValue = 1.0f,
+                    animationSpec = tween(durationMillis = 150)
+                )
+            }
+            delay(600)
+            heartAlpha.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
+            )
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .testTag("reel_item_${reel.id}")
-    ) {
-        if (reel.mediaUrl.isNotBlank()) {
-            Box(modifier = Modifier.fillMaxSize().aspectRatio(9f / 16f, matchHeightConstraintsFirst = true).align(Alignment.Center)) {
-                com.example.ui.components.FrndomVideoPlayer(
-                    videoUrl = reel.mediaUrl,
-                    modifier = Modifier.fillMaxSize()
+            .pointerInput(reel.id) {
+                detectTapGestures(
+                    onDoubleTap = { triggerHeartAnimation() }
                 )
             }
-        } else {
+            .testTag("reel_item_${reel.id}")
+    ) {
+        // Video Player centered with black background (Handles any aspect ratio letterbox/pillarbox)
+        if (reel.mediaUrl.isNotBlank()) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(Color.Black),
+                contentAlignment = Alignment.Center
+            ) {
+                FrndomVideoPlayer(
+                    videoUrl = reel.mediaUrl,
+                    modifier = Modifier.fillMaxSize(),
+                    autoPlay = true,
+                    isLooping = true,
+                    onDoubleTap = { triggerHeartAnimation() }
+                )
+            }
+        } else {
+            // Text or Audio reel fallback
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFF1E293B),
+                                Color(0xFF0F172A),
+                                Color(0xFF020617)
+                            )
+                        )
+                    )
                     .padding(32.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -337,7 +319,7 @@ private fun ReelVideoItem(
                         Spacer(modifier = Modifier.height(14.dp))
                         Text(
                             text = reel.content,
-                            fontSize = 17.sp,
+                            fontSize = 18.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                             textAlign = TextAlign.Center
@@ -346,6 +328,50 @@ private fun ReelVideoItem(
                 }
             }
         }
+
+        // Animated Big Emoji Heart Pop on Double Tap
+        if (heartAlpha.value > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    modifier = Modifier
+                        .scale(heartScale.value)
+                        .alpha(heartAlpha.value),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xFFFA383E).copy(alpha = 0.2f),
+                        modifier = Modifier.size(110.dp)
+                    ) {}
+
+                    Text(
+                        text = "❤️",
+                        fontSize = 72.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+
+        // Bottom gradient scrim for high readability
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(220.dp)
+                .align(Alignment.BottomCenter)
+                .background(
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.85f)
+                        )
+                    )
+                )
+        )
 
         // Right Action Bar (Like, Comment, Share)
         Column(
@@ -441,13 +467,22 @@ private fun ReelVideoItem(
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.primaryContainer
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = authorInitial,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                    if (reel.authorAvatarUrl.isNotBlank()) {
+                        AsyncImage(
+                            model = reel.authorAvatarUrl,
+                            contentDescription = reel.authorName,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
                         )
+                    } else {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = authorInitial,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
                 }
 
@@ -500,7 +535,7 @@ private fun ReelVideoItem(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = "Original Audio • Frndom Studio",
+                    text = "Original Audio • ${reel.authorName}",
                     fontSize = 12.sp,
                     color = Color.White.copy(alpha = 0.85f)
                 )
@@ -508,5 +543,3 @@ private fun ReelVideoItem(
         }
     }
 }
-
-import 

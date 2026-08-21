@@ -56,7 +56,7 @@ fun FacebookReactionsPopup(
         color = Color.White
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -102,12 +102,12 @@ private fun ReactionItem(
                 indication = null,
                 onClick = onClick
             )
-            .padding(4.dp),
+            .padding(2.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
             text = reaction.emoji,
-            fontSize = 28.sp
+            fontSize = 32.sp
         )
     }
 }

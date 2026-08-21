@@ -53,8 +53,10 @@ fun MainFeedContainer(
     val storyRepository = remember { StoryRepository(context) }
     val userRepository = remember { UserRepository(context) }
     val chatRepository = remember { ChatRepository(context) }
+    val notificationRepository = remember { com.example.data.repository.NotificationRepository(context) }
     val mediaUploadService = remember { MediaUploadService(context, storageRepository) }
 
+    var currentActiveProfile by remember { mutableStateOf(userProfile) }
     var currentDestination by remember { mutableStateOf(AppDestination.HOME) }
     var visitedUserProfile by remember { mutableStateOf<UserProfile?>(null) }
     var activeChatPeer by remember { mutableStateOf<UserProfile?>(null) }
@@ -62,9 +64,9 @@ fun MainFeedContainer(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    val currentUid = userProfile?.uid ?: ""
-    val liveUserProfile by userRepository.getUserProfileFlow(currentUid).collectAsState(initial = userProfile)
-    val effectiveUserProfile = liveUserProfile ?: userProfile
+    val currentUid = currentActiveProfile?.uid ?: ""
+    val liveUserProfile by userRepository.getUserProfileFlow(currentUid).collectAsState(initial = currentActiveProfile)
+    val effectiveUserProfile = liveUserProfile ?: currentActiveProfile
 
     val currentUserName = effectiveUserProfile?.fullName.orEmpty().ifBlank { "${effectiveUserProfile?.firstName} ${effectiveUserProfile?.lastName}".trim() }.ifBlank { "User" }
     val currentUserAvatar = effectiveUserProfile?.profilePictureUrl ?: ""
@@ -251,13 +253,18 @@ fun MainFeedContainer(
 
                     AppDestination.SEARCH -> {
                         SearchScreen(
+                            currentUserId = currentUid,
                             userRepository = userRepository,
+                            postRepository = postRepository,
                             onUserClick = { searchedUser ->
                                 if (searchedUser.uid == currentUid) {
                                     currentDestination = AppDestination.ACCOUNT
                                 } else {
                                     visitedUserProfile = searchedUser
                                 }
+                            },
+                            onReelClick = {
+                                currentDestination = AppDestination.REELS
                             }
                         )
                     }
@@ -277,7 +284,18 @@ fun MainFeedContainer(
                     }
 
                     AppDestination.NOTIFICATIONS -> {
-                        NotificationsScreen()
+                        NotificationsScreen(
+                            currentUserId = currentUid,
+                            notificationRepository = notificationRepository,
+                            userRepository = userRepository,
+                            onUserClick = { notifUser ->
+                                if (notifUser.uid == currentUid) {
+                                    currentDestination = AppDestination.ACCOUNT
+                                } else {
+                                    visitedUserProfile = notifUser
+                                }
+                            }
+                        )
                     }
 
                     AppDestination.MENU -> {
@@ -285,7 +303,18 @@ fun MainFeedContainer(
                             userProfile = effectiveUserProfile,
                             onProfileClick = { currentDestination = AppDestination.ACCOUNT },
                             onServerSettingsClick = { currentDestination = AppDestination.SERVER_SETTINGS },
-                            onLogoutClick = onLogoutClick
+                            onLogoutClick = onLogoutClick,
+                            onSearchClick = { currentDestination = AppDestination.SEARCH },
+                            onPostClick = { post ->
+                                currentDestination = if (post.mediaType == "reel") AppDestination.REELS else AppDestination.HOME
+                            },
+                            onAccountSwitched = { newProfile ->
+                                currentActiveProfile = newProfile
+                                scope.launch {
+                                    snackbarHostState.showSnackbar("Switched to ${newProfile.fullName.ifBlank { newProfile.firstName }}")
+                                }
+                            },
+                            onAddNewAccount = onLogoutClick
                         )
                     }
 

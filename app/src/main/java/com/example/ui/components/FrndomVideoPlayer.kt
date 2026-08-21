@@ -6,6 +6,7 @@ import android.widget.FrameLayout
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -31,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -47,7 +49,9 @@ fun FrndomVideoPlayer(
     videoUrl: String,
     modifier: Modifier = Modifier,
     autoPlay: Boolean = true,
-    isLooping: Boolean = true
+    isLooping: Boolean = true,
+    onDoubleTap: (() -> Unit)? = null,
+    onSingleTap: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var isPlaying by remember { mutableStateOf(autoPlay) }
@@ -104,14 +108,30 @@ fun FrndomVideoPlayer(
                     )
                 }
             },
+            modifier = Modifier.fillMaxSize()
+        )
+
+        // Transparent tap gesture detector over video player
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .clickable {
-                    if (exoPlayer.isPlaying) {
-                        exoPlayer.pause()
-                    } else {
-                        exoPlayer.play()
-                    }
+                .pointerInput(videoUrl) {
+                    detectTapGestures(
+                        onDoubleTap = {
+                            onDoubleTap?.invoke()
+                        },
+                        onTap = {
+                            if (onSingleTap != null) {
+                                onSingleTap()
+                            } else {
+                                if (exoPlayer.isPlaying) {
+                                    exoPlayer.pause()
+                                } else {
+                                    exoPlayer.play()
+                                }
+                            }
+                        }
+                    )
                 }
         )
 

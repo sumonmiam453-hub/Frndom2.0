@@ -323,7 +323,7 @@ fun HomeScreen(
                 postId = post.id,
                 userProfile = userProfile,
                 onDismiss = { showCommentsSheet = null },
-                onCommentAdded = { postRepository.addComment(post.id) }
+                onCommentAdded = { }
             )
         }
     }
@@ -514,27 +514,20 @@ fun PostCardItem(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (post.likesCount > 0) {
                         val topReactions = post.getTopReactions()
-                        Row(modifier = Modifier.padding(end = 4.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(end = 6.dp)
+                        ) {
                             topReactions.forEachIndexed { index, reaction ->
                                 Box(
                                     modifier = Modifier
-                                        .size(20.dp)
                                         .offset(x = if (index > 0) (-4 * index).dp else 0.dp)
                                         .zIndex((topReactions.size - index).toFloat())
                                 ) {
-                                    Surface(
-                                        modifier = Modifier.fillMaxSize(),
-                                        shape = CircleShape,
-                                        color = Color(reaction.colorHex),
-                                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = reaction.emoji,
-                                                fontSize = 11.sp
-                                            )
-                                        }
-                                    }
+                                    Text(
+                                        text = reaction.emoji,
+                                        fontSize = 18.sp
+                                    )
                                 }
                             }
                         }
@@ -609,7 +602,7 @@ fun PostCardItem(
                         if (userReaction != null) {
                             Text(
                                 text = userReaction.emoji,
-                                fontSize = 16.sp
+                                fontSize = 18.sp
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(

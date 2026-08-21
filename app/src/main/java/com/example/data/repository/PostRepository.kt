@@ -9,6 +9,7 @@ import android.content.Context
 import android.util.Log
 import com.example.data.model.PostItem
 import com.example.data.model.ReactionType
+import com.example.data.model.UserProfile
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.DatabaseReference
@@ -23,6 +24,7 @@ import java.util.UUID
 class PostRepository(private val context: Context) {
 
     private val prefs = context.getSharedPreferences("frndom_posts_prefs", Context.MODE_PRIVATE)
+    private val notificationRepository = NotificationRepository(context)
 
     private val dbRef: DatabaseReference? by lazy {
         try {
@@ -256,6 +258,34 @@ class PostRepository(private val context: Context) {
             _postsFlow.value = current
             saveLocalPosts(current)
 
+            // Trigger notification if reaction added
+            if (reaction != null && post.authorId.isNotBlank()) {
+                val userRepo = UserRepository(context)
+                val senderProfile: UserProfile? = userRepo.getLocalUserProfile(userId)
+                val senderName = if (senderProfile != null && senderProfile.fullName.isNotBlank()) {
+                    senderProfile.fullName
+                } else if (senderProfile != null && (senderProfile.firstName.isNotBlank() || senderProfile.lastName.isNotBlank())) {
+                    "${senderProfile.firstName} ${senderProfile.lastName}".trim()
+                } else {
+                    "Someone"
+                }
+                val senderAvatar = senderProfile?.profilePictureUrl ?: ""
+                val postType = if (post.mediaType == "reel" || post.mediaType == "video") "reel" else "post"
+
+                notificationRepository.addNotification(
+                    com.example.data.model.NotificationItem(
+                        recipientId = post.authorId,
+                        senderId = userId,
+                        senderName = senderName,
+                        senderAvatarUrl = senderAvatar,
+                        postId = post.id,
+                        type = "like",
+                        content = "liked your $postType.",
+                        timestamp = System.currentTimeMillis()
+                    )
+                )
+            }
+
             try {
                 dbRef?.child(postId)?.child("likesCount")?.setValue(newLikesCount)
                 dbRef?.child(postId)?.child("reactionsMap")?.child(userId)?.setValue(reaction?.key)
@@ -318,27 +348,156 @@ class PostRepository(private val context: Context) {
     }
 
     fun addDetailedComment(comment: com.example.data.model.CommentItem) {
-        val commentsRef = FirebaseDatabase.getInstance().getReference("post_comments").child(comment.postId)
-        commentsRef.child(comment.id).setValue(comment.toMap())
-        // Also increment count
+        // 1. Immediately save to local persistent cache
+        saveLocalComment(comment)
+
+        // 2. Increment post comments count
         addComment(comment.postId)
+
+        // 3. Trigger notification for post author
+        val post = _postsFlow.value.firstOrNull { it.id == comment.postId }
+        if (post != null && post.authorId.isNotBlank()) {
+            val postType = if (post.mediaType == "reel" || post.mediaType == "video") "reel" else "post"
+            val commentSnippet = if (comment.text.isNotBlank()) ": \"${comment.text.take(30)}\"" else ""
+            notificationRepository.addNotification(
+                com.example.data.model.NotificationItem(
+                    recipientId = post.authorId,
+                    senderId = comment.authorId,
+                    senderName = comment.authorName,
+                    senderAvatarUrl = comment.authorAvatarUrl,
+                    postId = post.id,
+                    type = "comment",
+                    content = "commented on your $postType$commentSnippet",
+                    timestamp = System.currentTimeMillis()
+                )
+            )
+        }
+
+        // 4. Save to Firebase Database
+        try {
+            val commentsRef = FirebaseDatabase.getInstance().getReference("post_comments").child(comment.postId)
+            commentsRef.child(comment.id).setValue(comment.toMap())
+        } catch (e: Exception) {
+            Log.e("PostRepository", "Firebase addDetailedComment error: ${e.message}")
+        }
+    }
+
+    fun getLocalComments(postId: String): List<com.example.data.model.CommentItem> {
+        val json = prefs.getString("comments_$postId", null) ?: return emptyList()
+        val list = mutableListOf<com.example.data.model.CommentItem>()
+        try {
+            val arr = JSONArray(json)
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                val likedByMap = mutableMapOf<String, Boolean>()
+                if (obj.has("likedByMap")) {
+                    val likedObj = obj.getJSONObject("likedByMap")
+                    val keys = likedObj.keys()
+                    while (keys.hasNext()) {
+                        val k = keys.next()
+                        likedByMap[k] = likedObj.getBoolean(k)
+                    }
+                }
+                list.add(
+                    com.example.data.model.CommentItem(
+                        id = obj.optString("id", UUID.randomUUID().toString()),
+                        postId = obj.optString("postId", postId),
+                        authorId = obj.optString("authorId", ""),
+                        authorName = obj.optString("authorName", "User"),
+                        authorAvatarUrl = obj.optString("authorAvatarUrl", ""),
+                        text = obj.optString("text", ""),
+                        emojiSticker = obj.optString("emojiSticker", ""),
+                        parentCommentId = obj.optString("parentCommentId", ""),
+                        replyToAuthorName = obj.optString("replyToAuthorName", ""),
+                        likesCount = obj.optInt("likesCount", 0),
+                        likedByMap = likedByMap,
+                        createdAt = obj.optLong("createdAt", System.currentTimeMillis())
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            Log.e("PostRepository", "Error parsing cached comments for $postId: ${e.message}")
+        }
+        return list.sortedBy { it.createdAt }
+    }
+
+    fun saveLocalComment(comment: com.example.data.model.CommentItem) {
+        val current = getLocalComments(comment.postId).toMutableList()
+        val index = current.indexOfFirst { it.id == comment.id }
+        if (index >= 0) {
+            current[index] = comment
+        } else {
+            current.add(comment)
+        }
+        saveAllLocalComments(comment.postId, current)
+    }
+
+    fun saveAllLocalComments(postId: String, comments: List<com.example.data.model.CommentItem>) {
+        try {
+            val arr = JSONArray()
+            for (c in comments) {
+                val obj = JSONObject().apply {
+                    put("id", c.id)
+                    put("postId", c.postId)
+                    put("authorId", c.authorId)
+                    put("authorName", c.authorName)
+                    put("authorAvatarUrl", c.authorAvatarUrl)
+                    put("text", c.text)
+                    put("emojiSticker", c.emojiSticker)
+                    put("parentCommentId", c.parentCommentId)
+                    put("replyToAuthorName", c.replyToAuthorName)
+                    put("likesCount", c.likesCount)
+                    put("createdAt", c.createdAt)
+                    val likedObj = JSONObject()
+                    c.likedByMap.forEach { (k, v) -> likedObj.put(k, v) }
+                    put("likedByMap", likedObj)
+                }
+                arr.put(obj)
+            }
+            prefs.edit().putString("comments_$postId", arr.toString()).apply()
+        } catch (e: Exception) {
+            Log.e("PostRepository", "Error saving cached comments for $postId: ${e.message}")
+        }
     }
 
     fun getCommentsFlow(postId: String): kotlinx.coroutines.flow.Flow<List<com.example.data.model.CommentItem>> = kotlinx.coroutines.flow.callbackFlow {
-        val commentsRef = FirebaseDatabase.getInstance().getReference("post_comments").child(postId)
+        // Send initial local cached comments immediately
+        val initialList = getLocalComments(postId)
+        trySend(initialList)
+
+        val commentsRef = try {
+            FirebaseDatabase.getInstance().getReference("post_comments").child(postId)
+        } catch (e: Exception) {
+            null
+        }
+
+        if (commentsRef == null) {
+            awaitClose { }
+            return@callbackFlow
+        }
+
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val list = mutableListOf<com.example.data.model.CommentItem>()
+                val fbList = mutableListOf<com.example.data.model.CommentItem>()
                 for (child in snapshot.children) {
-                    child.getValue(com.example.data.model.CommentItem::class.java)?.let { list.add(it) }
+                    child.getValue(com.example.data.model.CommentItem::class.java)?.let { fbList.add(it) }
                 }
-                list.sortBy { it.createdAt }
-                trySend(list)
+                // Merge Firebase comments with local cached comments
+                val mergedMap = LinkedHashMap<String, com.example.data.model.CommentItem>()
+                getLocalComments(postId).forEach { mergedMap[it.id] = it }
+                fbList.forEach { mergedMap[it.id] = it }
+                val mergedList = mergedMap.values.toList().sortedBy { it.createdAt }
+
+                saveAllLocalComments(postId, mergedList)
+                trySend(mergedList)
             }
+
             override fun onCancelled(error: DatabaseError) {
-                trySend(emptyList())
+                // Keep local cached comments on error
+                trySend(getLocalComments(postId))
             }
         }
+
         commentsRef.addValueEventListener(listener)
         awaitClose { commentsRef.removeEventListener(listener) }
     }

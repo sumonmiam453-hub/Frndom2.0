@@ -30,19 +30,32 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoGraph
 import androidx.compose.material.icons.filled.Cake
 import androidx.compose.material.icons.filled.CameraAlt
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.MonetizationOn
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.Work
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import com.example.data.repository.GroupPageRepository
+import com.example.ui.menu.DashboardView
+import com.example.ui.menu.GroupsView
+import com.example.ui.menu.PagesView
+import com.example.ui.menu.SettingsView
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -91,6 +104,13 @@ import com.example.ui.components.FullScreenImageViewer
 import com.example.ui.home.PostCardItem
 import kotlinx.coroutines.launch
 
+enum class ProfileSubScreen {
+    DASHBOARD,
+    PAGES,
+    GROUPS,
+    SETTINGS
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun FacebookProfileView(
@@ -105,12 +125,57 @@ fun FacebookProfileView(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val clipboardManager = LocalClipboardManager.current
+    val groupPageRepository = remember { GroupPageRepository(context) }
     val scope = rememberCoroutineScope()
     val isMyProfile = targetUser.uid == currentUserId
+
+    var currentSubScreen by remember { mutableStateOf<ProfileSubScreen?>(null) }
 
     // Live profile data
     val liveProfile by userRepository.getUserProfileFlow(targetUser.uid).collectAsState(initial = targetUser)
     val user = liveProfile ?: targetUser
+
+    // If a sub screen is open (e.g. Dashboard, Pages, Groups, Settings), display it directly
+    when (currentSubScreen) {
+        ProfileSubScreen.DASHBOARD -> {
+            DashboardView(
+                userProfile = user,
+                onBack = { currentSubScreen = null },
+                modifier = modifier
+            )
+            return
+        }
+        ProfileSubScreen.PAGES -> {
+            PagesView(
+                userProfile = user,
+                groupPageRepository = groupPageRepository,
+                onBack = { currentSubScreen = null },
+                modifier = modifier
+            )
+            return
+        }
+        ProfileSubScreen.GROUPS -> {
+            GroupsView(
+                userProfile = user,
+                groupPageRepository = groupPageRepository,
+                onBack = { currentSubScreen = null },
+                modifier = modifier
+            )
+            return
+        }
+        ProfileSubScreen.SETTINGS -> {
+            SettingsView(
+                userProfile = user,
+                onServerSettingsClick = {},
+                onLogoutClick = {},
+                onBack = { currentSubScreen = null },
+                modifier = modifier
+            )
+            return
+        }
+        null -> { /* Render profile screen */ }
+    }
 
     // Live posts data
     val allPosts by postRepository.postsFlow.collectAsState()
@@ -129,6 +194,7 @@ fun FacebookProfileView(
 
     var showProfileOptionsSheet by remember { mutableStateOf(false) }
     var showCoverOptionsSheet by remember { mutableStateOf(false) }
+    var showProfileSettingsSheet by remember { mutableStateOf(false) }
     var showEditProfileDialog by remember { mutableStateOf(false) }
     var fullScreenViewUrl by remember { mutableStateOf<String?>(null) }
     var fullScreenViewTitle by remember { mutableStateOf("") }
@@ -402,12 +468,12 @@ fun FacebookProfileView(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .clickable { /* 3-dots actions */ }
+                                .clickable { showProfileSettingsSheet = true }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.MoreHoriz,
-                                    contentDescription = "More",
+                                    contentDescription = "Profile Settings",
                                     tint = Color(0xFF050505),
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -442,18 +508,20 @@ fun FacebookProfileView(
                             )
                         }
 
-                        Button(
-                            onClick = { onMessageClick(user) },
-                            shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFE4E6EB),
-                                contentColor = Color(0xFF050505)
-                            ),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(imageVector = Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(text = "Message", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        if (isFollowing) {
+                            Button(
+                                onClick = { onMessageClick(user) },
+                                shape = RoundedCornerShape(8.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF0866FF),
+                                    contentColor = Color.White
+                                ),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(imageVector = Icons.Default.Chat, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(text = "Message", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            }
                         }
 
                         Surface(
@@ -462,12 +530,12 @@ fun FacebookProfileView(
                             modifier = Modifier
                                 .size(40.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .clickable { /* 3-dots */ }
+                                .clickable { showProfileSettingsSheet = true }
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.Default.MoreHoriz,
-                                    contentDescription = "More",
+                                    contentDescription = "Profile Options",
                                     tint = Color(0xFF050505),
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -813,6 +881,249 @@ fun FacebookProfileView(
                         Icon(imageVector = Icons.Default.CameraAlt, contentDescription = "Select", tint = Color(0xFF2E7D32), modifier = Modifier.size(24.dp))
                         Spacer(modifier = Modifier.width(14.dp))
                         Text(text = "Choose New Cover Photo", fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF050505))
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        }
+    }
+
+    // Profile Settings & Actions Bottom Sheet (3-Dots Menu)
+    if (showProfileSettingsSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showProfileSettingsSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = Color.White
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = if (isMyProfile) "Profile Settings" else "${displayName}'s Profile",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF050505),
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+
+                if (isMyProfile) {
+                    // 1. Professional Dashboard / Monetization
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                showProfileSettingsSheet = false
+                                currentSubScreen = ProfileSubScreen.DASHBOARD
+                            }
+                            .padding(vertical = 10.dp, horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFFEBF5FF),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.MonetizationOn,
+                                    contentDescription = "Monetization",
+                                    tint = Color(0xFF1877F2),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column {
+                            Text(
+                                text = "Monetization & Dashboard",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF050505)
+                            )
+                            Text(
+                                text = "View analytics, stars, gifts & creator payouts",
+                                fontSize = 12.sp,
+                                color = Color(0xFF65676B)
+                            )
+                        }
+                    }
+
+                    // 2. Pages
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                showProfileSettingsSheet = false
+                                currentSubScreen = ProfileSubScreen.PAGES
+                            }
+                            .padding(vertical = 10.dp, horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFFFFF3E0),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Flag,
+                                    contentDescription = "Pages",
+                                    tint = Color(0xFFE65100),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column {
+                            Text(
+                                text = "Pages",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF050505)
+                            )
+                            Text(
+                                text = "Discover, create and manage your pages",
+                                fontSize = 12.sp,
+                                color = Color(0xFF65676B)
+                            )
+                        }
+                    }
+
+                    // 3. Groups
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                showProfileSettingsSheet = false
+                                currentSubScreen = ProfileSubScreen.GROUPS
+                            }
+                            .padding(vertical = 10.dp, horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFFE8F5E9),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Group,
+                                    contentDescription = "Groups",
+                                    tint = Color(0xFF2E7D32),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column {
+                            Text(
+                                text = "Groups",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF050505)
+                            )
+                            Text(
+                                text = "Join, build and participate in communities",
+                                fontSize = 12.sp,
+                                color = Color(0xFF65676B)
+                            )
+                        }
+                    }
+
+                    // 4. Settings
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                showProfileSettingsSheet = false
+                                currentSubScreen = ProfileSubScreen.SETTINGS
+                            }
+                            .padding(vertical = 10.dp, horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = Color(0xFFF0F2F5),
+                            modifier = Modifier.size(40.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.Settings,
+                                    contentDescription = "Settings",
+                                    tint = Color(0xFF1C1E21),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column {
+                            Text(
+                                text = "Settings",
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color(0xFF050505)
+                            )
+                            Text(
+                                text = "Account preferences, privacy and security",
+                                fontSize = 12.sp,
+                                color = Color(0xFF65676B)
+                            )
+                        }
+                    }
+
+                    Divider(thickness = 0.5.dp, color = Color(0xFFCED0D4), modifier = Modifier.padding(vertical = 6.dp))
+                }
+
+                // 5. Copy Profile Link Section
+                val profileLink = "https://frndom.app/user/${user.uid}"
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(Color(0xFFF0F2F5))
+                        .padding(14.dp)
+                ) {
+                    Text(
+                        text = if (isMyProfile) "Your Profile Link" else "${displayName}'s Profile Link",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF050505)
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = profileLink,
+                        fontSize = 13.sp,
+                        color = Color(0xFF65676B)
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Button(
+                        onClick = {
+                            clipboardManager.setText(AnnotatedString(profileLink))
+                            Toast.makeText(context, "Profile link copied to clipboard!", Toast.LENGTH_SHORT).show()
+                            showProfileSettingsSheet = false
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Color(0xFF1877F2),
+                            contentColor = Color.White
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ContentCopy,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(text = "Copy Profile Link", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                     }
                 }
 

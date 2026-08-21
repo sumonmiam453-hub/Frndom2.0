@@ -85,7 +85,83 @@ class UserRepository(private val context: Context) {
         }
     }
 
+    fun getLocalUserProfile(uid: String): UserProfile? {
+        val prefs = context.getSharedPreferences("frndom_user_cache", Context.MODE_PRIVATE)
+        val json = prefs.getString("user_$uid", null) ?: return null
+        return try {
+            val obj = org.json.JSONObject(json)
+            UserProfile(
+                uid = obj.optString("uid", uid),
+                firstName = obj.optString("firstName", ""),
+                lastName = obj.optString("lastName", ""),
+                fullName = obj.optString("fullName", ""),
+                email = obj.optString("email", ""),
+                profilePictureUrl = obj.optString("profilePictureUrl", "")
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun saveLocalUserProfile(profile: UserProfile) {
+        val prefs = context.getSharedPreferences("frndom_user_cache", Context.MODE_PRIVATE)
+        val json = org.json.JSONObject().apply {
+            put("uid", profile.uid)
+            put("firstName", profile.firstName)
+            put("lastName", profile.lastName)
+            put("fullName", profile.fullName)
+            put("email", profile.email)
+            put("profilePictureUrl", profile.profilePictureUrl)
+        }.toString()
+        prefs.edit().putString("user_${profile.uid}", json).apply()
+
+        // Also add to saved accounts set
+        val existingAccounts = getSavedAccounts().toMutableList()
+        val index = existingAccounts.indexOfFirst { it.uid == profile.uid }
+        if (index >= 0) {
+            existingAccounts[index] = profile
+        } else {
+            existingAccounts.add(profile)
+        }
+        val arr = org.json.JSONArray()
+        existingAccounts.forEach { acc ->
+            arr.put(org.json.JSONObject().apply {
+                put("uid", acc.uid)
+                put("firstName", acc.firstName)
+                put("lastName", acc.lastName)
+                put("fullName", acc.fullName)
+                put("email", acc.email)
+                put("profilePictureUrl", acc.profilePictureUrl)
+            })
+        }
+        prefs.edit().putString("saved_accounts_list", arr.toString()).apply()
+    }
+
+    fun getSavedAccounts(): List<UserProfile> {
+        val prefs = context.getSharedPreferences("frndom_user_cache", Context.MODE_PRIVATE)
+        val json = prefs.getString("saved_accounts_list", null) ?: return emptyList()
+        val list = mutableListOf<UserProfile>()
+        try {
+            val arr = org.json.JSONArray(json)
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                list.add(
+                    UserProfile(
+                        uid = obj.optString("uid", ""),
+                        firstName = obj.optString("firstName", ""),
+                        lastName = obj.optString("lastName", ""),
+                        fullName = obj.optString("fullName", ""),
+                        email = obj.optString("email", ""),
+                        profilePictureUrl = obj.optString("profilePictureUrl", "")
+                    )
+                )
+            }
+        } catch (_: Exception) {}
+        return list
+    }
+
     fun updateUserProfile(profile: UserProfile, onComplete: (Boolean) -> Unit = {}) {
+        saveLocalUserProfile(profile)
         if (profile.uid.isBlank() || dbRef == null) return
         dbRef?.child(profile.uid)?.setValue(profile.toMap())
             ?.addOnCompleteListener { task ->
@@ -120,6 +196,28 @@ class UserRepository(private val context: Context) {
                 // Follow
                 currentUserFollowingRef.setValue(true)
                 targetUserFollowerRef?.setValue(true)
+
+                // Trigger follow notification
+                val sender: UserProfile? = getLocalUserProfile(currentUserId)
+                val senderName = if (sender != null && sender.fullName.isNotBlank()) {
+                    sender.fullName
+                } else if (sender != null && (sender.firstName.isNotBlank() || sender.lastName.isNotBlank())) {
+                    "${sender.firstName} ${sender.lastName}".trim()
+                } else {
+                    "Someone"
+                }
+                val senderAvatar = sender?.profilePictureUrl ?: ""
+                NotificationRepository(context).addNotification(
+                    com.example.data.model.NotificationItem(
+                        recipientId = targetUserId,
+                        senderId = currentUserId,
+                        senderName = senderName,
+                        senderAvatarUrl = senderAvatar,
+                        type = "follow",
+                        content = "started following you.",
+                        timestamp = System.currentTimeMillis()
+                    )
+                )
 
                 // Update count
                 dbRef?.child(currentUserId)?.child("followingCount")?.get()?.addOnSuccessListener { snap ->

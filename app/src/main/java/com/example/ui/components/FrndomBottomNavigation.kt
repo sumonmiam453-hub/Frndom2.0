@@ -1,7 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -9,13 +8,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,89 +41,76 @@ fun FrndomBottomNavigation(
     onNavigate: (AppDestination) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("frndom_bottom_navigation"),
-        contentAlignment = Alignment.BottomCenter
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 8.dp
     ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = MaterialTheme.colorScheme.surface,
-            shadowElevation = 8.dp
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .height(60.dp)
+                .padding(horizontal = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceAround
         ) {
+            BottomNavItem(
+                painter = painterResource(id = R.drawable.ic_nav_home),
+                label = "Home",
+                isSelected = currentDestination == AppDestination.HOME,
+                testTag = "nav_tab_home",
+                onClick = { onNavigate(AppDestination.HOME) }
+            )
+            BottomNavItem(
+                painter = painterResource(id = R.drawable.ic_nav_reels),
+                label = "Reels",
+                isSelected = currentDestination == AppDestination.REELS,
+                testTag = "nav_tab_reels",
+                onClick = { onNavigate(AppDestination.REELS) }
+            )
+
+            // Center Highlighted Plus (+) Button (Slightly raised for optimal ergonomic reach and prominence)
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding(),
+                    .offset(y = (-6).dp)
+                    .size(48.dp)
+                    .shadow(
+                        elevation = 6.dp,
+                        shape = CircleShape,
+                        spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                    )
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = { onNavigate(AppDestination.CREATE_POST) }
+                    )
+                    .testTag("nav_tab_create_post"),
                 contentAlignment = Alignment.Center
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(56.dp)
-                        .padding(horizontal = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceAround
-                ) {
-                    BottomNavItem(
-                        painter = painterResource(id = R.drawable.ic_nav_home),
-                        label = "Home",
-                        isSelected = currentDestination == AppDestination.HOME,
-                        testTag = "nav_tab_home",
-                        onClick = { onNavigate(AppDestination.HOME) }
-                    )
-                    BottomNavItem(
-                        painter = painterResource(id = R.drawable.ic_nav_reels),
-                        label = "Reels",
-                        isSelected = currentDestination == AppDestination.REELS,
-                        testTag = "nav_tab_reels",
-                        onClick = { onNavigate(AppDestination.REELS) }
-                    )
-                    Spacer(modifier = Modifier.width(52.dp))
-                    BottomNavItem(
-                        painter = painterResource(id = R.drawable.ic_nav_chats),
-                        label = "Chats",
-                        isSelected = currentDestination == AppDestination.CHATS,
-                        testTag = "nav_tab_chats",
-                        onClick = { onNavigate(AppDestination.CHATS) }
-                    )
-                    BottomNavItem(
-                        painter = painterResource(id = R.drawable.ic_nav_account),
-                        label = "Account",
-                        isSelected = currentDestination == AppDestination.ACCOUNT,
-                        testTag = "nav_tab_account",
-                        onClick = { onNavigate(AppDestination.ACCOUNT) }
-                    )
-                }
+                Icon(
+                    painter = painterResource(id = R.drawable.ic_nav_plus),
+                    contentDescription = "Create Post",
+                    tint = Color.White,
+                    modifier = Modifier.size(24.dp)
+                )
             }
-        }
-        
-        Box(
-            modifier = Modifier
-                .navigationBarsPadding()
-                .padding(bottom = 28.dp)
-                .size(46.dp)
-                .shadow(
-                    elevation = 4.dp,
-                    shape = CircleShape,
-                    spotColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-                )
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primary)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = { onNavigate(AppDestination.CREATE_POST) }
-                )
-                .testTag("nav_tab_create_post"),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(id = R.drawable.ic_nav_plus),
-                contentDescription = "Create Post",
-                tint = Color.White,
-                modifier = Modifier.size(22.dp)
+
+            BottomNavItem(
+                painter = painterResource(id = R.drawable.ic_nav_chats),
+                label = "Chats",
+                isSelected = currentDestination == AppDestination.CHATS,
+                testTag = "nav_tab_chats",
+                onClick = { onNavigate(AppDestination.CHATS) }
+            )
+            BottomNavItem(
+                painter = painterResource(id = R.drawable.ic_nav_account),
+                label = "Account",
+                isSelected = currentDestination == AppDestination.ACCOUNT,
+                testTag = "nav_tab_account",
+                onClick = { onNavigate(AppDestination.ACCOUNT) }
             )
         }
     }

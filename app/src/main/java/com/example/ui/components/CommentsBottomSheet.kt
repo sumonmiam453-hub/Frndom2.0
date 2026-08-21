@@ -119,46 +119,16 @@ fun CommentsBottomSheet(
                 }
             }
 
-            if (showEmojiPicker) {
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth().background(Color(0xFFF0F2F5)).padding(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(bigEmojis) { emoji ->
-                        Text(
-                            text = emoji,
-                            fontSize = 32.sp,
-                            modifier = Modifier.clickable {
-                                val newComment = CommentItem(
-                                    id = UUID.randomUUID().toString(),
-                                    postId = postId,
-                                    authorName = userProfile?.fullName ?: "User",
-                                    authorAvatarUrl = userProfile?.profilePictureUrl ?: "",
-                                    text = "",
-                                    emojiSticker = emoji,
-                                    replyToAuthorName = replyingTo?.authorName ?: ""
-                                )
-                                postRepository.addDetailedComment(newComment)
-                                showEmojiPicker = false
-                                replyingTo = null
-                                onCommentAdded()
-                            }
-                        )
-                    }
-                }
-            }
-
             Row(
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = { showEmojiPicker = !showEmojiPicker }) {
-                    Icon(Icons.Default.EmojiEmotions, contentDescription = "Emoji", tint = Color(0xFF65676B))
-                }
                 OutlinedTextField(
                     value = textInput,
                     onValueChange = { textInput = it },
-                    placeholder = { Text("Write a comment...") },
+                    placeholder = { Text("Write a comment...", fontSize = 14.sp) },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(20.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -168,12 +138,14 @@ fun CommentsBottomSheet(
                         unfocusedBorderColor = Color.Transparent
                     )
                 )
+                Spacer(modifier = Modifier.width(8.dp))
                 IconButton(
                     onClick = {
                         if (textInput.isNotBlank()) {
                             val newComment = CommentItem(
                                 id = UUID.randomUUID().toString(),
                                 postId = postId,
+                                authorId = userProfile?.uid ?: "",
                                 authorName = userProfile?.fullName ?: "User",
                                 authorAvatarUrl = userProfile?.profilePictureUrl ?: "",
                                 text = textInput,
@@ -182,13 +154,16 @@ fun CommentsBottomSheet(
                             postRepository.addDetailedComment(newComment)
                             textInput = ""
                             replyingTo = null
-                            showEmojiPicker = false
                             onCommentAdded()
                         }
                     },
                     enabled = textInput.isNotBlank()
                 ) {
-                    Icon(Icons.Default.Send, contentDescription = "Send", tint = if (textInput.isNotBlank()) Color(0xFF1877F2) else Color(0xFFBCC0C4))
+                    Icon(
+                        Icons.Default.Send,
+                        contentDescription = "Send",
+                        tint = if (textInput.isNotBlank()) Color(0xFF1877F2) else Color(0xFFBCC0C4)
+                    )
                 }
             }
         }
